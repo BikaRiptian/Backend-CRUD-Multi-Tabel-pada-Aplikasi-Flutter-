@@ -7,7 +7,11 @@ import 'screens/login_screen.dart';
 import 'screens/product_list_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/profile_screen.dart';
+import 'screens/admin_profile_screen.dart';
+import 'screens/admin_manage_users_screen.dart';
 import 'screens/forgot_password_screen.dart';
+import 'screens/notifications_screen.dart';
+import 'screens/offers_screen.dart';
 import 'screens/otp_verify_screen.dart';
 import 'screens/reset_password_screen.dart';
 import 'routes.dart';
@@ -51,6 +55,10 @@ class MyApp extends StatelessWidget {
         },
         '/products': (_) => const ProductListScreen(),
         '/profile': (_) => const ProfileScreen(),
+        Routes.adminProfile: (_) => const AdminProfileScreen(),
+        Routes.adminUsers: (_) => const AdminManageUsersScreen(),
+        Routes.notifications: (_) => const NotificationsScreen(),
+        Routes.offers: (_) => const OffersScreen(),
         // Keep default route mapping to a generic home - we will override via onGenerateRoute when needed
         Routes.home: (_) => const HomeScreen(),
       },

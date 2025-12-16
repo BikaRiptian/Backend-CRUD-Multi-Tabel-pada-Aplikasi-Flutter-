@@ -14,6 +14,8 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   String _role = 'customer';
   String get role => _role;
+  final ScrollController _scrollController = ScrollController();
+  bool _navBusy = false;
 
   @override
   void initState() {
@@ -26,26 +28,59 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  Widget _categoryItem(BuildContext context, {IconData? icon, String? asset, required String label, Color color = Colors.blue}) => SizedBox(
-        width: 84,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 64,
-              height: 64,
-              decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(18), boxShadow: const [BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.03), blurRadius: 6)]),
-              child: asset != null
-                  ? Padding(padding: const EdgeInsets.all(10), child: Image.asset(asset, width: 28, height: 28, errorBuilder: (ctx, e, s) => Icon(icon, color: Colors.white, size: 26)))
-                  : Icon(icon, color: Colors.white, size: 30),
-            ),
-            const SizedBox(height: 8),
-            Flexible(child: Text(label, style: const TextStyle(fontSize: 12, color: Color(0xFF2E3B5A)), textAlign: TextAlign.center))
-          ],
+  Widget _categoryItem(
+    BuildContext context, {
+    IconData? icon,
+    String? asset,
+    required String label,
+    Color color = Colors.blue,
+  }) => SizedBox(
+    width: 84,
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 64,
+          height: 64,
+          decoration: BoxDecoration(
+            color: color,
+            borderRadius: BorderRadius.circular(18),
+            boxShadow: const [
+              BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.03), blurRadius: 6),
+            ],
+          ),
+          child: asset != null
+              ? Padding(
+                  padding: const EdgeInsets.all(10),
+                  child: Image.asset(
+                    asset,
+                    width: 28,
+                    height: 28,
+                    errorBuilder: (ctx, e, s) =>
+                        Icon(icon, color: Colors.white, size: 26),
+                  ),
+                )
+              : Icon(icon, color: Colors.white, size: 30),
         ),
-      );
+        const SizedBox(height: 8),
+        Flexible(
+          child: Text(
+            label,
+            style: const TextStyle(fontSize: 12, color: Color(0xFF2E3B5A)),
+            textAlign: TextAlign.center,
+          ),
+        ),
+      ],
+    ),
+  );
 
   // removed duplicate getter - role is backed by _role
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -53,50 +88,204 @@ class _HomeScreenState extends State<HomeScreen> {
       backgroundColor: const Color(0xFFF6F8FB),
       body: SafeArea(
         child: SingleChildScrollView(
+          controller: _scrollController,
           child: Column(
             children: [
-            // Role-specific content
-            if (role == 'admin') ...[_buildAdminPanel(context)]
-            else if (role == 'manager') ...[_buildManagerPanel(context)]
-            else ...[_buildCustomerPanel(context)],
-            // Logout button
-            Align(
-              alignment: Alignment.topRight,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                child: IconButton(
-                  tooltip: 'Logout',
-                  onPressed: () async {
-                    await ApiService.logout();
-                    if (!mounted) return;
-                    WidgetsBinding.instance.addPostFrameCallback((_) {
+              // Role-specific content
+              if (role == 'admin') ...[
+                _buildAdminPanel(context),
+              ] else if (role == 'manager') ...[
+                _buildManagerPanel(context),
+              ] else ...[
+                _buildCustomerPanel(context),
+              ],
+              // Logout button
+              Align(
+                alignment: Alignment.topRight,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                  child: IconButton(
+                    tooltip: 'Logout',
+                    onPressed: () async {
+                      await ApiService.logout();
                       if (!mounted) return;
-                      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Logged out')));
-                          Navigator.of(context).pushNamedAndRemoveUntil(Routes.continueAs, (route) => false);
-                    });
-                  },
-                  icon: const Icon(Icons.logout),
+                      WidgetsBinding.instance.addPostFrameCallback((_) {
+                        if (!mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('Logged out')),
+                        );
+                        Navigator.of(context).pushNamedAndRemoveUntil(
+                          Routes.continueAs,
+                          (route) => false,
+                        );
+                      });
+                    },
+                    icon: const Icon(Icons.logout),
+                  ),
                 ),
               ),
-            ),
-            
             ],
           ),
         ),
       ),
-      bottomNavigationBar: Container(
-        color: Colors.white,
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceAround,
-          children: [
-            IconButton(onPressed: () {}, icon: const Icon(Icons.notifications_none)),
-            IconButton(onPressed: () => Navigator.of(context).pushNamed('/products'), icon: const Icon(Icons.list_alt_outlined)),
-            Container(padding: const EdgeInsets.all(8), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), boxShadow: [const BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.04), blurRadius: 6)]), child: const Icon(Icons.home, color: Colors.blue)),
-            IconButton(onPressed: () {}, icon: const Icon(Icons.percent)),
-            IconButton(onPressed: () => Navigator.of(context).pushNamed('/profile'), icon: const Icon(Icons.person_outline)),
-          ],
-        ),
+      bottomNavigationBar: SafeArea(
+        bottom: true,
+        child: role == 'admin'
+            ? BottomNavigationBar(
+                type: BottomNavigationBarType.fixed,
+                items: const [
+                  BottomNavigationBarItem(
+                    icon: Icon(Icons.home),
+                    label: 'Home',
+                  ),
+                  BottomNavigationBarItem(
+                    icon: Icon(Icons.group),
+                    label: 'Users',
+                  ),
+                  BottomNavigationBarItem(
+                    icon: Icon(Icons.list),
+                    label: 'Products',
+                  ),
+                  BottomNavigationBarItem(
+                    icon: Icon(Icons.person),
+                    label: 'Profile',
+                  ),
+                ],
+                onTap: (index) async {
+                  if (!context.mounted) {
+                    return;
+                  }
+                  if (index == 0) {
+                    if (_scrollController.hasClients) {
+                      _scrollController.animateTo(
+                        0,
+                        duration: const Duration(milliseconds: 350),
+                        curve: Curves.easeOut,
+                      );
+                    }
+                    return;
+                  }
+                  if (index == 1) {
+                    Navigator.of(context).pushNamed(Routes.adminUsers);
+                    return;
+                  }
+                  if (index == 2) {
+                    Navigator.of(context).pushNamed('/products');
+                    return;
+                  }
+                  if (index == 3) {
+                    Navigator.of(context).pushNamed(Routes.adminProfile);
+                    return;
+                  }
+                },
+              )
+            : Material(
+                color: Colors.white,
+                elevation: 8,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceAround,
+                    children: [
+                      IconButton(
+                        onPressed: () => Navigator.of(
+                          context,
+                        ).pushNamed(Routes.notifications),
+                        icon: const Icon(Icons.notifications_none),
+                      ),
+                      IconButton(
+                        onPressed: _navBusy
+                            ? null
+                            : () async {
+                                setState(() => _navBusy = true);
+                                try {
+                                  if (!context.mounted) {
+                                    return;
+                                  }
+                                  Navigator.of(context).pushNamed('/products');
+                                } catch (e) {
+                                  if (context.mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text('Navigation error: $e'),
+                                      ),
+                                    );
+                                  }
+                                } finally {
+                                  if (mounted) {
+                                    setState(() => _navBusy = false);
+                                  }
+                                }
+                              },
+                        icon: const Icon(Icons.list_alt_outlined),
+                      ),
+                      InkWell(
+                        onTap: () {
+                          // scroll to top
+                          if (_scrollController.hasClients) {
+                            _scrollController.animateTo(
+                              0,
+                              duration: const Duration(milliseconds: 350),
+                              curve: Curves.easeOut,
+                            );
+                          }
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(16),
+                            boxShadow: [
+                              const BoxShadow(
+                                color: Color.fromRGBO(0, 0, 0, 0.04),
+                                blurRadius: 6,
+                              ),
+                            ],
+                          ),
+                          child: const Icon(Icons.home, color: Colors.blue),
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: () =>
+                            Navigator.of(context).pushNamed(Routes.offers),
+                        icon: const Icon(Icons.percent),
+                      ),
+                      IconButton(
+                        onPressed: _navBusy
+                            ? null
+                            : () async {
+                                setState(() => _navBusy = true);
+                                try {
+                                  final r = await ApiService.getRole();
+                                  if (!context.mounted) {
+                                    return;
+                                  }
+                                  final nav = Navigator.of(context);
+                                  if (r == 'admin') {
+                                    nav.pushNamed(Routes.adminProfile);
+                                  } else {
+                                    nav.pushNamed('/profile');
+                                  }
+                                } catch (e) {
+                                  if (context.mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text('Navigation error: $e'),
+                                      ),
+                                    );
+                                  }
+                                } finally {
+                                  if (mounted) {
+                                    setState(() => _navBusy = false);
+                                  }
+                                }
+                              },
+                        icon: const Icon(Icons.person_outline),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
       ),
     );
   }
@@ -109,18 +298,38 @@ class _HomeScreenState extends State<HomeScreen> {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text('Admin Controls', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-              TextButton(onPressed: () {}, child: const Text('View users'))
+              const Text(
+                'Admin Controls',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              ),
+              TextButton(
+                onPressed: () =>
+                    Navigator.of(context).pushNamed(Routes.adminUsers),
+                child: const Text('View users'),
+              ),
             ],
           ),
         ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16.0),
-          child: Row(children: [
-            Expanded(child: ElevatedButton(onPressed: () {}, child: const Text('Manage Users'))),
-            const SizedBox(width: 12),
-            Expanded(child: ElevatedButton(onPressed: () {}, child: const Text('Site Settings'))),
-          ]),
+          child: Row(
+            children: [
+              Expanded(
+                child: ElevatedButton(
+                  onPressed: () =>
+                      Navigator.of(context).pushNamed(Routes.adminUsers),
+                  child: const Text('Manage Users'),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: ElevatedButton(
+                  onPressed: () {},
+                  child: const Text('Site Settings'),
+                ),
+              ),
+            ],
+          ),
         ),
         const SizedBox(height: 12),
       ],
@@ -135,18 +344,33 @@ class _HomeScreenState extends State<HomeScreen> {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text('Manager Dashboard', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-              TextButton(onPressed: () {}, child: const Text('View orders'))
+              const Text(
+                'Manager Dashboard',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              ),
+              TextButton(onPressed: () {}, child: const Text('View orders')),
             ],
           ),
         ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16.0),
-          child: Row(children: [
-            Expanded(child: ElevatedButton(onPressed: () {}, child: const Text('Orders'))),
-            const SizedBox(width: 12),
-            Expanded(child: ElevatedButton(onPressed: () {}, child: const Text('Products'))),
-          ]),
+          child: Row(
+            children: [
+              Expanded(
+                child: ElevatedButton(
+                  onPressed: () {},
+                  child: const Text('Orders'),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: ElevatedButton(
+                  onPressed: () {},
+                  child: const Text('Products'),
+                ),
+              ),
+            ],
+          ),
         ),
         const SizedBox(height: 12),
       ],
@@ -162,38 +386,79 @@ class _HomeScreenState extends State<HomeScreen> {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-                Row(
-                    children: [
-                        const CircleAvatar(radius: 22, backgroundColor: Color(0xFF79C3F0), child: Icon(Icons.person, color: Colors.white)),
-                        const SizedBox(width: 12),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text('Good Morning', style: TextStyle(color: Colors.grey, fontSize: 12)),
-                            const SizedBox(height: 4),
-                            Text('Customer', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF2E3B5A))),
-                          ],
-                        ),
-                      ],
-                ),
               Row(
                 children: [
-                  IconButton(onPressed: () {}, icon: const Icon(Icons.palette_outlined)),
+                  const CircleAvatar(
+                    radius: 22,
+                    backgroundColor: Color(0xFF79C3F0),
+                    child: Icon(Icons.person, color: Colors.white),
+                  ),
+                  const SizedBox(width: 12),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Good Morning',
+                        style: TextStyle(color: Colors.grey, fontSize: 12),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Customer',
+                        style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF2E3B5A),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+              Row(
+                children: [
+                  IconButton(
+                    onPressed: () {},
+                    icon: const Icon(Icons.palette_outlined),
+                  ),
                   Stack(
                     children: [
-                      IconButton(onPressed: () {}, icon: const Icon(Icons.shopping_cart_outlined)),
-                      Positioned(right: 6, top: 6, child: CircleAvatar(radius: 8, backgroundColor: Colors.red, child: const Text('5', style: TextStyle(fontSize: 10, color: Colors.white))))
+                      IconButton(
+                        onPressed: () {},
+                        icon: const Icon(Icons.shopping_cart_outlined),
+                      ),
+                      Positioned(
+                        right: 6,
+                        top: 6,
+                        child: CircleAvatar(
+                          radius: 8,
+                          backgroundColor: Colors.red,
+                          child: const Text(
+                            '5',
+                            style: TextStyle(fontSize: 10, color: Colors.white),
+                          ),
+                        ),
+                      ),
                     ],
-                  )
+                  ),
                 ],
-              )
+              ),
             ],
           ),
         ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: TextField(
-            decoration: InputDecoration(prefixIcon: const Icon(Icons.search), hintText: 'Search beverages or foods', filled: true, fillColor: Colors.white, contentPadding: const EdgeInsets.symmetric(vertical: 12), border: OutlineInputBorder(borderRadius: BorderRadius.circular(28), borderSide: BorderSide.none)),
+            decoration: InputDecoration(
+              prefixIcon: const Icon(Icons.search),
+              hintText: 'Search beverages or foods',
+              filled: true,
+              fillColor: Colors.white,
+              contentPadding: const EdgeInsets.symmetric(vertical: 12),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(28),
+                borderSide: BorderSide.none,
+              ),
+            ),
             textInputAction: TextInputAction.search,
           ),
         ),
@@ -205,14 +470,45 @@ class _HomeScreenState extends State<HomeScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 14),
             itemBuilder: (context, index) {
               final data = [
-                {'icon': Icons.storefront, 'asset': 'assets/images/shop.png', 'label': 'Store', 'color': const Color(0xFF36B8FF)},
-                {'icon': Icons.local_shipping, 'asset': 'assets/images/truck.png', 'label': 'Delivery', 'color': const Color(0xFF4CD1B6)},
-                {'icon': Icons.delivery_dining, 'asset': 'assets/images/delivery.png', 'label': 'Courier', 'color': const Color(0xFFFFB86B)},
-                {'icon': Icons.cake, 'asset': null, 'label': 'Dessert', 'color': const Color(0xFF9B8CFF)},
-                {'icon': Icons.fastfood, 'asset': null, 'label': 'Foods', 'color': const Color(0xFFF27A7A)},
+                {
+                  'icon': Icons.storefront,
+                  'asset': 'assets/images/shop.png',
+                  'label': 'Store',
+                  'color': const Color(0xFF36B8FF),
+                },
+                {
+                  'icon': Icons.local_shipping,
+                  'asset': 'assets/images/truck.png',
+                  'label': 'Delivery',
+                  'color': const Color(0xFF4CD1B6),
+                },
+                {
+                  'icon': Icons.delivery_dining,
+                  'asset': 'assets/images/delivery.png',
+                  'label': 'Courier',
+                  'color': const Color(0xFFFFB86B),
+                },
+                {
+                  'icon': Icons.cake,
+                  'asset': null,
+                  'label': 'Dessert',
+                  'color': const Color(0xFF9B8CFF),
+                },
+                {
+                  'icon': Icons.fastfood,
+                  'asset': null,
+                  'label': 'Foods',
+                  'color': const Color(0xFFF27A7A),
+                },
               ];
               final item = data[index];
-              return _categoryItem(context, icon: item['icon'] as IconData, asset: item['asset'] as String?, label: item['label'] as String, color: item['color'] as Color);
+              return _categoryItem(
+                context,
+                icon: item['icon'] as IconData,
+                asset: item['asset'] as String?,
+                label: item['label'] as String,
+                color: item['color'] as Color,
+              );
             },
             separatorBuilder: (_, __) => const SizedBox(width: 12),
             itemCount: 5,
@@ -223,8 +519,25 @@ class _HomeScreenState extends State<HomeScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Container(
             height: math.min(140, MediaQuery.of(context).size.height * 0.18),
-            decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFFFFB86B), Color(0xFFFF6E7F)], begin: Alignment.topLeft, end: Alignment.bottomRight), borderRadius: BorderRadius.circular(12)),
-            child: const Center(child: Text('Happy Weekend\n60% OFF', style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold), textAlign: TextAlign.center)),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [Color(0xFFFFB86B), Color(0xFFFF6E7F)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: const Center(
+              child: Text(
+                'Happy Weekend\n60% OFF',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 22,
+                  fontWeight: FontWeight.bold,
+                ),
+                textAlign: TextAlign.center,
+              ),
+            ),
           ),
         ),
         const SizedBox(height: 12),
@@ -233,8 +546,14 @@ class _HomeScreenState extends State<HomeScreen> {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text('Recommended 👌', style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF2E3B5A))),
-              TextButton(onPressed: () {}, child: const Text('View more'))
+              const Text(
+                'Recommended 👌',
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF2E3B5A),
+                ),
+              ),
+              TextButton(onPressed: () {}, child: const Text('View more')),
             ],
           ),
         ),
@@ -245,15 +564,36 @@ class _HomeScreenState extends State<HomeScreen> {
             scrollDirection: Axis.horizontal,
             itemBuilder: (context, index) => Container(
               width: math.min(260, MediaQuery.of(context).size.width * 0.6),
-              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), boxShadow: const [BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.03), blurRadius: 6)]),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(12),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color.fromRGBO(0, 0, 0, 0.03),
+                    blurRadius: 6,
+                  ),
+                ],
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Container(height: 80, decoration: const BoxDecoration(borderRadius: BorderRadius.only(topLeft: Radius.circular(12), topRight: Radius.circular(12)), color: Colors.grey)),
+                  Container(
+                    height: 80,
+                    decoration: const BoxDecoration(
+                      borderRadius: BorderRadius.only(
+                        topLeft: Radius.circular(12),
+                        topRight: Radius.circular(12),
+                      ),
+                      color: Colors.grey,
+                    ),
+                  ),
                   const Padding(
                     padding: EdgeInsets.all(8.0),
-                    child: Text('Delicious Burger', style: TextStyle(fontWeight: FontWeight.bold)),
-                  )
+                    child: Text(
+                      'Delicious Burger',
+                      style: TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -261,7 +601,7 @@ class _HomeScreenState extends State<HomeScreen> {
             itemCount: 4,
           ),
         ),
-          const SizedBox(height: 80),
+        const SizedBox(height: 80),
       ],
     );
   }
